@@ -11,6 +11,7 @@ import path from 'node:path';
 const CDP = process.env.GROK_CDP || 'http://127.0.0.1:9222';
 const PROFILE = process.env.GROK_PROFILE || path.join(os.homedir(), '.grok-imagine', 'chrome-profile');
 const CHROME = process.env.GROK_CHROME || findChrome();
+const WORK_URL = 'https://grok.com/robots.txt';
 
 function findChrome() {
   const candidates = {
@@ -36,6 +37,7 @@ const HELP = `grok-imagine — Grok Imagine via your SuperGrok subscription
 Usage:
   grok-imagine login                         open the dedicated Chrome to sign in to grok.com
   grok-imagine quota                         show remaining-availability flags
+  grok-imagine upload <file>...              upload images, print their asset ids for reuse
   grok-imagine image "<prompt>" [options]    generate images
       --count N        number of images (default 4)
       --aspect R       2:3 | 3:2 | 1:1 | 9:16 | 16:9 (default 1:1)
@@ -46,6 +48,8 @@ Usage:
       --duration S     seconds, 6 or 10 (default 6)
       --res R          480p | 720p (default 480p)
   grok-imagine edit "<prompt>" --image SRC   edit an image with a text instruction
+      --image SRC2 ... repeat to add reference images (characters, scenes);
+                       refer to them in the prompt as image 2, image 3, ...
   grok-imagine extend "<prompt>" --video SRC extend a generated video
       --duration S     seconds to add (default 6)
       --start S        extend from this time (default: end of the video)
@@ -63,6 +67,7 @@ function parseArgs(argv) {
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--pro') opts.pro = true;
+    else if (a === '--image') { (opts.images ||= []).push(rest[++i]); opts.image ||= opts.images[0]; }
     else if (a.startsWith('--')) opts[a.slice(2)] = rest[++i];
     else opts._.push(a);
   }
@@ -88,11 +93,13 @@ async function ensureChrome(url = 'https://grok.com/imagine') {
 }
 
 async function grokPage(browser) {
+  // Work from a dedicated tab on a static grok.com URL: same origin and cookies as the app,
+  // but no single-page-app navigation that could tear down a running request.
   const ctx = browser.contexts()[0];
-  let page = ctx.pages().find((p) => p.url().startsWith('https://grok.com'));
+  let page = ctx.pages().find((p) => p.url() === WORK_URL);
   if (!page) {
     page = await ctx.newPage();
-    await page.goto('https://grok.com/imagine', { waitUntil: 'domcontentloaded' });
+    await page.goto(WORK_URL, { waitUntil: 'domcontentloaded' });
   }
   const session = await page.evaluate(async () => {
     const r = await fetch('/api/auth/session', { credentials: 'include' });
@@ -316,7 +323,11 @@ async function cmdVideo(ctx, page, prompt, opts) {
 
 // Image edit: same endpoint, modelName imagine-image-edit with imageToImage input.
 async function cmdEdit(ctx, page, prompt, opts) {
-  const assetId = await resolveAsset(page, opts.image);
+  // Several --image flags: the first is edited, the rest are references (like @ in the web UI).
+  if (!opts.images?.length) throw new Error('missing --image');
+  const assetIds = [];
+  for (const src of opts.images) assetIds.push(await resolveAsset(page, src));
+  const assetId = assetIds[0];
   const body = {
     modelName: 'imagine-image-edit',
     message: prompt,
@@ -324,7 +335,7 @@ async function cmdEdit(ctx, page, prompt, opts) {
     enableSideBySide: false,
     sendFinalMetadata: true,
     responseMetadata: { modelConfigOverride: { modelMap: { imageEditModel: 'imagine' } } },
-    mediaGenInput: { imageToImage: { prompt, inputAssets: [assetId] } },
+    mediaGenInput: { imageToImage: { prompt, inputAssets: assetIds } },
     kind: 'CONVERSATION_KIND_IMAGINE',
   };
   const r = await postStream(page, '/rest/app-chat/conversations/new', body, Number(opts.timeout || 300) * 1000);
@@ -346,7 +357,7 @@ async function cmdEdit(ctx, page, prompt, opts) {
     fs.writeFileSync(f, buf);
     files.push(f);
   }
-  return { ok: true, type: 'edit', prompt, files, sourceAssetId: assetId, assetIds: imgs.map((i) => i.assetId || i.imageId) };
+  return { ok: true, type: 'edit', prompt, files, sourceAssetIds: assetIds, assetIds: imgs.map((i) => i.assetId || i.imageId) };
 }
 
 // Video extension: POST /rest/app-chat/conversations/<id>/responses with videoExtension,
@@ -383,13 +394,18 @@ async function main() {
     return;
   }
   const prompt = opts._.join(' ').trim();
-  if (['image', 'video', 'edit', 'extend'].includes(cmd) && !prompt) throw new Error('missing prompt');
+  if (['image', 'video', 'edit', 'extend', 'upload'].includes(cmd) && !prompt) throw new Error('missing prompt');
   await ensureChrome();
   const browser = await chromium.connectOverCDP(CDP);
   try {
     const { ctx, page } = await grokPage(browser);
     let out;
     if (cmd === 'quota') out = { ok: true, quota: await cmdQuota(page) };
+    else if (cmd === 'upload') {
+      const files = [];
+      for (const f of opts._) files.push({ file: path.resolve(f), assetId: await uploadFile(page, f) });
+      out = { ok: files.length > 0, type: 'upload', files };
+    }
     else if (cmd === 'image') { log('generating images…'); out = await cmdImage(page, prompt, opts); }
     else if (cmd === 'video') { log('generating video (this can take a minute or two)…'); out = await cmdVideo(ctx, page, prompt, opts); }
     else if (cmd === 'edit') { log('editing image…'); out = await cmdEdit(ctx, page, prompt, opts); }
