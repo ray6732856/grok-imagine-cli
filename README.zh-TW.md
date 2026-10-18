@@ -39,6 +39,9 @@ grok-imagine login  # 在跳出的 Chrome 視窗登入 grok.com
 ```bash
 grok-imagine quota
 
+# 先上傳圖片一次，之後的指令重複使用它們的素材 ID
+grok-imagine upload ./character.jpg ./location.jpg
+
 grok-imagine image "a corgi wearing sunglasses on a beach" --count 4 --aspect 1:1 --out ./out
 grok-imagine image "isometric cozy cabin" --pro --out ./out
 
@@ -51,6 +54,10 @@ grok-imagine video "the corgi wags its tail" --image ./corgi.jpg --aspect 1:1 --
 # 用文字指令改圖
 grok-imagine edit "make the sunglasses bright red" --image ./corgi.jpg --out ./out
 
+# 加參考圖改圖：第一個 --image 是要改的圖，後面的都是參考圖
+grok-imagine edit "Turn image 1 into a photoreal film frame, keep its framing. The person is the woman from image 2, in the alley from image 3." \
+  --image ./layout.png --image <characterAssetId> --image <locationAssetId> --out ./out
+
 # 延長 grok 生成的影片（素材 ID 或 grok.com/imagine/post/<id> 網址）
 grok-imagine extend "the corgi runs toward the waves" --video <assetId> --duration 6 --out ./out
 ```
@@ -62,7 +69,7 @@ grok-imagine extend "the corgi runs toward the waves" --video <assetId> --durati
 | `--count N` | 圖片 | 4 | 張數 |
 | `--aspect R` | 圖片、影片 | 1:1 / 16:9（有 `--image` 時 2:3） | `1:1`、`2:3`、`3:2`、`9:16`、`16:9` |
 | `--pro` | 圖片 | 關 | 使用 Pro 圖片模型 |
-| `--image SRC` | 影片、改圖 | | 來源圖片（用在 `video` 時就是圖生影片） |
+| `--image SRC` | 影片、改圖 | | 來源圖片（用在 `video` 時就是圖生影片）；`edit` 可以重複給，加入參考圖，提示詞裡稱為 image 2、image 3… |
 | `--video SRC` | 延長 | | 來源影片 |
 | `--duration S` | 影片、延長 | 6 | 秒數（`extend` 為要增加的秒數） |
 | `--start S` | 延長 | 影片結尾 | 從第幾秒開始延長 |
@@ -92,6 +99,17 @@ mkdir -p ~/.claude/skills && cp -r skills/grok-imagine ~/.claude/skills/
 
 其他 agent 的用法相同：讓它在 shell 執行 `grok-imagine …`，再解析輸出的 JSON。
 
+## 工作流程：讓多個鏡頭的人物保持一致
+
+有了多張參考圖改圖，就能讓一整支短片裡的人物和場景保持一致：
+
+1. 用 `image` 生出人物參考圖和場景參考圖，再用 `upload` 上傳一次。
+2. 把每個鏡頭排好位置（例如用 Blender），算出第一格畫面。
+3. 每個鏡頭都跑一次 `edit`：構圖畫面當 image 1，人物和場景當 image 2、image 3。構圖決定畫面怎麼拍，參考圖決定拍的是誰、在哪裡。
+4. 用 `video --image` 把每張關鍵影格轉成影片，需要更長的鏡頭再用 `extend` 延長。
+
+CLI 會在專用的 `https://grok.com/robots.txt` 分頁裡送出請求，所以在同一個 profile 裡瀏覽 grok.com，不會中斷正在跑的生成。
+
 ## 安全注意事項
 
 - debug port 只綁定 `127.0.0.1`。不過 port 開著的時候，本機任何程式都能控制這個 Chrome profile，所以不要拿它瀏覽其他網站，用完就把 Chrome 關掉。
@@ -102,7 +120,7 @@ mkdir -p ~/.claude/skills && cp -r skills/grok-imagine ~/.claude/skills/
 - [x] 圖生影片
 - [x] 改圖
 - [x] 延長影片
-- [ ] 改圖支援多張參考圖
+- [x] 改圖支援多張參考圖
 - [ ] 包成 MCP server
 
 ## 免責聲明

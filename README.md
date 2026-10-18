@@ -39,6 +39,9 @@ grok-imagine login  # sign in to grok.com in the Chrome window that opens
 ```bash
 grok-imagine quota
 
+# upload images once and reuse their asset ids in later commands
+grok-imagine upload ./character.jpg ./location.jpg
+
 grok-imagine image "a corgi wearing sunglasses on a beach" --count 4 --aspect 1:1 --out ./out
 grok-imagine image "isometric cozy cabin" --pro --out ./out
 
@@ -51,6 +54,10 @@ grok-imagine video "the corgi wags its tail" --image ./corgi.jpg --aspect 1:1 --
 # edit an image with a text instruction
 grok-imagine edit "make the sunglasses bright red" --image ./corgi.jpg --out ./out
 
+# edit with reference images: the first --image is edited, the rest are references
+grok-imagine edit "Turn image 1 into a photoreal film frame, keep its framing. The person is the woman from image 2, in the alley from image 3." \
+  --image ./layout.png --image <characterAssetId> --image <locationAssetId> --out ./out
+
 # extend a grok-generated video (asset id or grok.com/imagine/post/<id> URL)
 grok-imagine extend "the corgi runs toward the waves" --video <assetId> --duration 6 --out ./out
 ```
@@ -62,7 +69,7 @@ grok-imagine extend "the corgi runs toward the waves" --video <assetId> --durati
 | `--count N` | image | 4 | number of images |
 | `--aspect R` | image, video | 1:1 / 16:9 (2:3 with `--image`) | `1:1`, `2:3`, `3:2`, `9:16`, `16:9` |
 | `--pro` | image | off | Pro image model |
-| `--image SRC` | video, edit | | source image (enables image-to-video for `video`) |
+| `--image SRC` | video, edit | | source image (enables image-to-video for `video`); repeat for `edit` to add reference images, called image 2, image 3, … in the prompt |
 | `--video SRC` | extend | | source video |
 | `--duration S` | video, extend | 6 | seconds (for `extend`: seconds to add) |
 | `--start S` | extend | end of video | where the extension starts |
@@ -106,6 +113,17 @@ mkdir -p ~/.claude/skills && cp -r skills/grok-imagine ~/.claude/skills/
 
 Other agents work the same way: let the agent run `grok-imagine …` in a shell and parse the JSON.
 
+## Workflow: consistent characters across shots
+
+Multi-reference edit makes it possible to keep one character and one location consistent across a whole short film:
+
+1. Generate a character reference and location references with `image`, then `upload` them once.
+2. Block out each shot (for example in Blender) and render its first frame.
+3. For each shot, run `edit` with the layout frame as image 1 and the character and location as image 2 and image 3. The layout fixes the framing, and the references fix who and where.
+4. Animate each keyframe with `video --image`, and `extend` any shot that needs to run longer.
+
+The CLI runs its requests from a dedicated `https://grok.com/robots.txt` tab, so browsing grok.com in the same profile won't interrupt a running generation.
+
 ## Security notes
 
 - The debugging port binds to `127.0.0.1` only. While it is open, any local process can control that Chrome profile, so don't use this profile for other browsing, and close Chrome when you're done.
@@ -116,7 +134,7 @@ Other agents work the same way: let the agent run `grok-imagine …` in a shell 
 - [x] Image-to-video
 - [x] Image editing
 - [x] Video extension
-- [ ] Multi-image references for edits
+- [x] Multi-image references for edits
 - [ ] MCP server wrapper
 
 ## Disclaimer
