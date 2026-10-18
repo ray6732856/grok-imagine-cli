@@ -12,7 +12,10 @@ Generate images and videos with **Grok Imagine** from the command line, using th
 - `grok-imagine` starts a dedicated Chrome profile (`~/.grok-imagine/chrome-profile`) with a local debugging port (`127.0.0.1:9222`). You sign in to grok.com there once.
 - Each command connects to that browser over the Chrome DevTools Protocol and issues requests from inside the grok.com tab. The browser handles authentication. The CLI never reads, exports or stores your cookies, and it does not forge any anti-bot tokens.
   - **Images:** `wss://grok.com/ws/imagine/listen`. It sends a `conversation.item.create` message and receives base64 JPEG frames.
-  - **Videos:** `POST /rest/app-chat/conversations/new` with `modelName: "imagine-video-gen"`. The NDJSON stream ends with a `videoUrl`, and the CLI downloads that MP4 from `assets.grok.com`.
+  - **Videos:** `POST /rest/app-chat/conversations/new` with `modelName: "imagine-video-gen"` and a `textToVideo` or `imageToVideo` input. The NDJSON stream ends with a `videoUrl`, and the CLI downloads that MP4 from `assets.grok.com`.
+  - **Image edit:** the same endpoint with `modelName: "imagine-image-edit"` and an `imageToImage` input.
+  - **Video extension:** `POST /rest/app-chat/conversations/<id>/responses` with a `videoExtension` input, in the conversation the source video belongs to.
+  - **Local images** are uploaded first through `POST /http/upload-file-v2/direct`, the same upload the Imagine page uses.
 - Usage counts against your normal grok.com quota, and the results also appear in your Imagine history on grok.com.
 
 ## Requirements
@@ -41,14 +44,28 @@ grok-imagine image "isometric cozy cabin" --pro --out ./out
 
 grok-imagine video "a hot air balloon drifting over green hills" \
   --aspect 16:9 --duration 6 --res 480p --out ./out
+
+# image-to-video: animate a local image (or a grok asset id / post URL)
+grok-imagine video "the corgi wags its tail" --image ./corgi.jpg --aspect 1:1 --out ./out
+
+# edit an image with a text instruction
+grok-imagine edit "make the sunglasses bright red" --image ./corgi.jpg --out ./out
+
+# extend a grok-generated video (asset id or grok.com/imagine/post/<id> URL)
+grok-imagine extend "the corgi runs toward the waves" --video <assetId> --duration 6 --out ./out
 ```
+
+`--image` and `--video` accept a local file path, a grok asset id, or a `grok.com/imagine/post/<id>` URL. Every result includes the new `assetId`, so commands can be chained: generate a video, then pass its `assetId` to `extend`. Extension only works on videos generated on grok.com, and the extended file contains the whole clip, original plus the new part.
 
 | Option | Applies to | Default | Notes |
 |---|---|---|---|
 | `--count N` | image | 4 | number of images |
-| `--aspect R` | image, video | 1:1 / 16:9 | `1:1`, `2:3`, `3:2`, `9:16`, `16:9` |
+| `--aspect R` | image, video | 1:1 / 16:9 (2:3 with `--image`) | `1:1`, `2:3`, `3:2`, `9:16`, `16:9` |
 | `--pro` | image | off | Pro image model |
-| `--duration S` | video | 6 | seconds |
+| `--image SRC` | video, edit | | source image (enables image-to-video for `video`) |
+| `--video SRC` | extend | | source video |
+| `--duration S` | video, extend | 6 | seconds (for `extend`: seconds to add) |
+| `--start S` | extend | end of video | where the extension starts |
 | `--res R` | video | 480p | `480p` or `720p` (plan-dependent) |
 | `--out DIR` | all | `./grok-output` | output folder |
 | `--timeout S` | all | 300 | give up after S seconds |
@@ -96,9 +113,10 @@ Other agents work the same way: let the agent run `grok-imagine …` in a shell 
 
 ## Roadmap
 
-- [ ] Image-to-video
-- [ ] Image editing
-- [ ] Video extension
+- [x] Image-to-video
+- [x] Image editing
+- [x] Video extension
+- [ ] Multi-image references for edits
 - [ ] MCP server wrapper
 
 ## Disclaimer
