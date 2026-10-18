@@ -1,0 +1,42 @@
+{
+  "name": "grok-imagine-cli",
+  "version": "0.1.0",
+  "description": "Unofficial CLI for Grok Imagine image & video generation using your grok.com subscription session (no API key). Agent-friendly JSON output.",
+  "type": "module",
+  "bin": {
+    "grok-imagine": "./grok-imagine.mjs"
+  },
+  "files": [
+    "grok-imagine.mjs",
+    "skills/",
+    "README.md",
+    "README.zh-TW.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "grok",
+    "xai",
+    "imagine",
+    "image-generation",
+    "video-generation",
+    "cli",
+    "ai-agent",
+    "claude-code",
+    "mcp"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "^1.49.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/roy6732856/grok-imagine-cli.git"
+  },
+  "homepage": "https://github.com/roy6732856/grok-imagine-cli#readme",
+  "bugs": {
+    "url": "https://github.com/roy6732856/grok-imagine-cli/issues"
+  }
+}

@@ -1,0 +1,4 @@
+node_modules/
+grok-output/
+.DS_Store
+*.log
