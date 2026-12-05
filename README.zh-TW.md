@@ -27,7 +27,7 @@
 ## 安裝
 
 ```bash
-git clone https://github.com/roy6732856/grok-imagine-cli.git
+git clone https://github.com/ray6732856/grok-imagine-cli.git
 cd grok-imagine-cli
 npm install
 npm link            # 把 grok-imagine 指令加到 PATH

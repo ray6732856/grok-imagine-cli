@@ -27,7 +27,7 @@ Generate images and videos with **Grok Imagine** from the command line, using th
 ## Install
 
 ```bash
-git clone https://github.com/roy6732856/grok-imagine-cli.git
+git clone https://github.com/ray6732856/grok-imagine-cli.git
 cd grok-imagine-cli
 npm install
 npm link            # puts `grok-imagine` on your PATH
