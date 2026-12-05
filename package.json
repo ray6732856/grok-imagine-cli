@@ -33,10 +33,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/roy6732856/grok-imagine-cli.git"
+    "url": "git+https://github.com/ray6732856/grok-imagine-cli.git"
   },
-  "homepage": "https://github.com/roy6732856/grok-imagine-cli#readme",
+  "homepage": "https://github.com/ray6732856/grok-imagine-cli#readme",
   "bugs": {
-    "url": "https://github.com/roy6732856/grok-imagine-cli/issues"
+    "url": "https://github.com/ray6732856/grok-imagine-cli/issues"
   }
 }
